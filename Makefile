@@ -17,5 +17,8 @@ migrate-up:
 migrate-down:
 	migrate -path $(MIGRATE_PATH) -database "${POSTGRES_URI}" down
 
+run:
+	go run cmd/test-backend/main.go
+
 up:
 	docker compose up --build
