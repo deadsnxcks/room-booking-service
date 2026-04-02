@@ -8,6 +8,7 @@ import (
 
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/auth"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/room"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/schedule"
 	mwAuth "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/auth"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/router"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/lib/logger/sl"
@@ -25,12 +26,14 @@ func New(
 	authHandler *auth.Handler,
 	jwtVerifier mwAuth.TokenVerifier,
 	roomHandler *room.Handler,
+	scheduleHandler *schedule.Handler,
 ) *App {
 	r := router.New(
 		log, 
 		authHandler, 
 		jwtVerifier, 
 		roomHandler,
+		scheduleHandler,
 	)
 
 	srv := &http.Server{

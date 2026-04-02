@@ -2,11 +2,14 @@ package postgresql
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/domain/models"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/repository"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -102,7 +105,7 @@ func (r *Repository) ListRooms(
 		}
 
 		room.CreatedAt = room.CreatedAt.UTC()
-		
+
 		rooms = append(rooms, room)
 	}
 
@@ -111,4 +114,48 @@ func (r *Repository) ListRooms(
 	}
 
 	return rooms, nil
+}
+
+func (r *Repository) CreateSchedule(
+    ctx context.Context,
+    id uuid.UUID,
+    roomID uuid.UUID,
+    daysOfWeek []int,
+    startTime string,
+    endTime string,
+) (models.Schedule, error) {
+    const op = "repository.postgresql.CreateSchedule"
+
+    var schedule models.Schedule
+
+    err := r.pool.QueryRow(ctx, `
+        INSERT INTO schedules (id, room_id, days_of_week, start_time, end_time)
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING id, room_id, days_of_week, start_time, end_time
+    `, id, roomID, daysOfWeek, startTime, endTime).Scan(
+        &schedule.ID,
+        &schedule.RoomID,
+        &schedule.DaysOfWeek,
+        &schedule.StartTime,
+        &schedule.EndTime,
+    )
+
+    if err != nil {
+        var pgErr *pgconn.PgError
+        if errors.As(err, &pgErr) {
+            if pgErr.Code == "23505" {
+                return models.Schedule{}, fmt.Errorf("%s: %w", op, repository.ErrScheduleAlreadyExists)
+            }
+
+			if pgErr.Code == "23503" {
+                return models.Schedule{}, fmt.Errorf("%s: %w", op, repository.ErrRoomNotFound)
+            }
+        }
+        return models.Schedule{}, fmt.Errorf("%s: %w", op, err)
+    }
+
+    schedule.StartTime = schedule.StartTime[:5]
+    schedule.EndTime = schedule.EndTime[:5]
+
+    return schedule, nil
 }

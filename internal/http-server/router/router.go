@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/auth"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/room"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/schedule"
 	mwAuth "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/auth"
 	mwLogger "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/logger"
 )
@@ -15,6 +16,7 @@ func New(
 	authHandler *auth.Handler,
 	jwtVerifier mwAuth.TokenVerifier,
 	roomHandler *room.Handler,
+	scheduleHandler *schedule.Handler,
 ) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 
@@ -44,6 +46,7 @@ func New(
 			adminOnly.Use(mwAuth.RequireRole("admin"))
 			{
 				adminOnly.POST("/rooms/create", roomHandler.CreateRoom())
+				adminOnly.POST("/rooms/:roomId/schedule/create", scheduleHandler.CreateSchedule())
 			}
 
 			userOnly := protected.Group("/")
