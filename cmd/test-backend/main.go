@@ -19,7 +19,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
     defer stop()
 
-	application := app.New(log, cfg.HTTP.Port)	
+	application := app.New(log, cfg)	
 
 	go application.HTTPServer.MustRun()
 

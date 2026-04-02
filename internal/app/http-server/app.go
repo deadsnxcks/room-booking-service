@@ -6,8 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/auth"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/router"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/lib/logger/sl"
+	mwAuth "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/auth"
 )
 
 type App struct {
@@ -19,8 +21,10 @@ type App struct {
 func New(
 	log *slog.Logger,
 	port int,
+	authHandler *auth.Handler,
+	jwtVerifier mwAuth.TokenVerifier,
 ) *App {
-	r := router.New(log)
+	r := router.New(log, authHandler, jwtVerifier)
 
 	srv := &http.Server{
 		Addr:    fmt.Sprintf(":%d", port),

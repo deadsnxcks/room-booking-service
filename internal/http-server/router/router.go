@@ -4,11 +4,15 @@ import (
 	"log/slog"
 
 	"github.com/gin-gonic/gin"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/auth"
 	mwLogger "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/logger"
+	mwAuth "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/auth"
 )
 
 func New(
 	log *slog.Logger, 
+	authHandler *auth.Handler,
+	jwtVerifier mwAuth.TokenVerifier,
 ) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	
@@ -20,11 +24,33 @@ func New(
 
 	api := r.Group("/")
 	{
+		api.POST("/dummyLogin", authHandler.DummyLogin())
+		
 		api.GET("/_info", func(c *gin.Context) {
 			c.JSON(200, gin.H{
 				"status": "ok",
 			})
 		})
+
+		protected := api.Group("/")
+        protected.Use(mwAuth.CheckToken(jwtVerifier))
+        {
+            
+		
+            adminOnly := protected.Group("/")
+            adminOnly.Use(mwAuth.RequireRole("admin"))
+            {
+                
+			}
+
+            userOnly := protected.Group("/")
+            userOnly.Use(mwAuth.RequireRole("user"))
+            {
+
+			}
+        }
+
+
 	}
 
 	return r

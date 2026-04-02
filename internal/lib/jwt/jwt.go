@@ -22,24 +22,26 @@ type userClaims struct {
 
 type JWTService struct {
 	secret   []byte
+	duration time.Duration
 }
 
 func New(
 	secret []byte, 
+	duration time.Duration,
 ) *JWTService {
 	return &JWTService{
 		secret: secret,
+		duration: duration,
 	}
 }
 
 func (s *JWTService) Generate(
 	userID uuid.UUID, 
 	role string,
-	duration time.Duration,
 ) (string, error) {
     claims := userClaims{
         RegisteredClaims: jwt.RegisteredClaims{
-            ExpiresAt: jwt.NewNumericDate(time.Now().Add(duration)),
+            ExpiresAt: jwt.NewNumericDate(time.Now().Add(s.duration)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
         },
         UserID: userID,

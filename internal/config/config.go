@@ -10,6 +10,7 @@ type Config struct {
 	Env	  		string		   `env:"ENV" env-default:"local"`
 	Postgres 	PostgresConfig `env-prefix:"POSTGRES_"`
 	HTTP 		HTTPConfig     `env-prefix:"HTTP_"`
+	JWT 		JWTConfig      `env-prefix:"JWT_"`
 }
 
 type HTTPConfig struct {
@@ -25,6 +26,11 @@ type PostgresConfig struct {
 	Port     int    `env:"PORT" env-default:"5433"`
 	Host     string `env:"HOST" env-default:"localhost"`
 	URI      string `env:"URI" env-required:"true"`
+}
+
+type JWTConfig struct {
+	SecretKey string `env:"SECRET_KEY" env-required:"true"`
+	TokenTTL  int    `env:"TOKEN_TTL" env-default:"3600"`
 }
 
 func MustLoad() *Config {

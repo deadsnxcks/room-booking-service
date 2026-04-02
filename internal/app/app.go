@@ -3,8 +3,13 @@ package app
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	httpserverapp "github.com/internships-backend/test-backend-deadsnxcks/internal/app/http-server"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/config"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/auth"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/lib/jwt"
+	serviceauth "github.com/internships-backend/test-backend-deadsnxcks/internal/services/auth"
 )
 
 type App struct {
@@ -13,11 +18,19 @@ type App struct {
 
 func New(
 	log *slog.Logger,
-	httpPort int,
+	cfg *config.Config,
 ) *App {
+	jwtService := jwt.New([]byte(cfg.JWT.SecretKey), time.Duration(cfg.JWT.TokenTTL)*time.Second)
+
+	authService := serviceauth.New(log, jwtService)
+
+	authHandler := auth.New(log, authService)
+
 	httpApp := httpserverapp.New(
 		log,  
-		httpPort, 
+		cfg.HTTP.Port, 
+		authHandler,
+		jwtService,
 	)
 
 	return &App{
