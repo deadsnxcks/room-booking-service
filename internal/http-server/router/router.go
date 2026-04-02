@@ -5,17 +5,19 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/auth"
-	mwLogger "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/logger"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/room"
 	mwAuth "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/auth"
+	mwLogger "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/logger"
 )
 
 func New(
-	log *slog.Logger, 
+	log *slog.Logger,
 	authHandler *auth.Handler,
 	jwtVerifier mwAuth.TokenVerifier,
+	roomHandler *room.Handler,
 ) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
-	
+
 	r := gin.New()
 
 	r.Use(gin.Recovery())
@@ -25,7 +27,7 @@ func New(
 	api := r.Group("/")
 	{
 		api.POST("/dummyLogin", authHandler.DummyLogin())
-		
+
 		api.GET("/_info", func(c *gin.Context) {
 			c.JSON(200, gin.H{
 				"status": "ok",
@@ -33,23 +35,23 @@ func New(
 		})
 
 		protected := api.Group("/")
-        protected.Use(mwAuth.CheckToken(jwtVerifier))
-        {
-            
-		
-            adminOnly := protected.Group("/")
-            adminOnly.Use(mwAuth.RequireRole("admin"))
-            {
-                
+		protected.Use(mwAuth.CheckToken(jwtVerifier))
+		{
+
+			protected.GET("/rooms/list", roomHandler.ListRooms())
+
+			adminOnly := protected.Group("/")
+			adminOnly.Use(mwAuth.RequireRole("admin"))
+			{
+				adminOnly.POST("/rooms/create", roomHandler.CreateRoom())
 			}
 
-            userOnly := protected.Group("/")
-            userOnly.Use(mwAuth.RequireRole("user"))
-            {
+			userOnly := protected.Group("/")
+			userOnly.Use(mwAuth.RequireRole("user"))
+			{
 
 			}
-        }
-
+		}
 
 	}
 
