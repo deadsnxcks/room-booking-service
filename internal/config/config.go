@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 
 	"github.com/ilyakaznacheev/cleanenv"
@@ -23,9 +24,8 @@ type PostgresConfig struct {
 	User     string `env:"USER" env-required:"true"`
 	Password string `env:"PASSWORD" env-required:"true"`
 	DBName   string `env:"DB_NAME" env-required:"true"`
-	Port     int    `env:"PORT" env-default:"5433"`
+	Port     int    `env:"PORT" env-default:"5432"`
 	Host     string `env:"HOST" env-default:"localhost"`
-	URI      string `env:"URI" env-required:"true"`
 }
 
 type JWTConfig struct {
@@ -34,19 +34,29 @@ type JWTConfig struct {
 }
 
 func MustLoad() *Config {
-	configPath := os.Getenv("CONFIG_PATH")
-	if configPath == "" {
-		panic("CONFIG_PATH is not set")
-	}
+    configPath := os.Getenv("CONFIG_PATH")
 
-	if _, err := os.Stat(configPath); os.IsNotExist(err) {
-		panic("config file does not exist at path: " + configPath)
-	}
+    var cfg Config
 
-	var cfg Config
-	if err := cleanenv.ReadConfig(configPath, &cfg); err != nil {
-		panic("cannot read config: " + err.Error())
-	}
+    if configPath == "" {
+        if err := cleanenv.ReadEnv(&cfg); err != nil {
+            panic("cannot read config from env: " + err.Error())
+        }
+        return &cfg
+    }
 
-	return &cfg
+    if _, err := os.Stat(configPath); os.IsNotExist(err) {
+        panic("config file does not exist at path: " + configPath)
+    }
+
+    if err := cleanenv.ReadConfig(configPath, &cfg); err != nil {
+        panic("cannot read config: " + err.Error())
+    }
+
+    return &cfg
+}
+
+func (p PostgresConfig) ConnectionURL() string {
+    return fmt.Sprintf("postgresql://%s:%s@%s:%d/%s?sslmode=disable",
+        p.User, p.Password, p.Host, p.Port, p.DBName)
 }

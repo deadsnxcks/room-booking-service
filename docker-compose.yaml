@@ -19,6 +19,28 @@ services:
     networks:
       - test-backend
 
+  backend:
+    build: .
+    container_name: test-backend
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB_NAME=booking_db
+      - JWT_SECRET_KEY=verysecretkey
+      - JWT_TOKEN_TTL=3600
+      - HTTP_PORT=8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - test-backend
+
 volumes:
   postgres_data:
 
