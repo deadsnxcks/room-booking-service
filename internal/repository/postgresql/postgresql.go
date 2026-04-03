@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/domain/models"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/repository"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -158,4 +159,92 @@ func (r *Repository) CreateSchedule(
     schedule.EndTime = schedule.EndTime[:5]
 
     return schedule, nil
+}
+
+func (r *Repository) SaveSlots(
+	ctx context.Context, 
+	slots []models.Slot,
+) error {
+    const op = "repository.postgresql.SaveSlots"
+
+    rows := make([][]interface{}, 0, len(slots))
+    for _, s := range slots {
+        rows = append(rows, []interface{}{s.ID, s.RoomID, s.Start, s.End})
+    }
+
+    _, err := r.pool.CopyFrom(
+        ctx,
+        pgx.Identifier{"slots"},
+        []string{"id", "room_id", "start_time", "end_time"},
+        pgx.CopyFromRows(rows),
+    )
+
+    if err != nil {
+        return fmt.Errorf("%s: %w", op, err)
+    }
+
+    return nil
+}
+
+func (r *Repository) ListSlots(
+	ctx context.Context,
+	roomId uuid.UUID,
+	targetDate string,
+) ([]models.Slot, error) {
+	const op = "repositoty.postgresql.ListSlots"
+
+	var roomExists bool
+    err := r.pool.QueryRow(ctx, `
+        SELECT EXISTS(SELECT 1 FROM rooms WHERE id = $1)
+    `, roomId).Scan(&roomExists)
+
+    if err != nil {
+        return nil, fmt.Errorf("%s: %w", op, err)
+    }
+
+    if !roomExists {
+        return nil, fmt.Errorf("%s: %w", op, repository.ErrRoomNotFound)
+    }
+
+	rows, err := r.pool.Query(ctx, `
+		SELECT s.id, s.room_id, s.start_time, s.end_time
+		FROM slots s
+		LEFT JOIN bookings b ON s.id = b.slot_id AND b.status = 'active'
+		WHERE s.room_id = $1 
+			AND DATE(s.start_time) = $2
+			AND b.id IS NULL
+		ORDER BY s.start_time ASC;
+	`, roomId, targetDate)
+
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+
+	defer rows.Close()
+
+	slots := make([]models.Slot, 0)
+
+	for rows.Next() {
+		var slot models.Slot
+
+		if err := rows.Scan(
+			&slot.ID,
+			&slot.RoomID,
+			&slot.Start,
+			&slot.End,
+		); err != nil {
+			return nil, fmt.Errorf("%s: %w", op, err)
+		}
+
+		slot.Start = slot.Start.UTC()
+		slot.End   = slot.End.UTC()
+
+		slots = append(slots, slot)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+
+	return slots, nil
 }

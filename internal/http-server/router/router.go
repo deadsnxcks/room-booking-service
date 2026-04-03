@@ -7,6 +7,7 @@ import (
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/auth"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/room"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/schedule"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/slot"
 	mwAuth "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/auth"
 	mwLogger "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/logger"
 )
@@ -17,6 +18,7 @@ func New(
 	jwtVerifier mwAuth.TokenVerifier,
 	roomHandler *room.Handler,
 	scheduleHandler *schedule.Handler,
+	slotHandler *slot.Handler,
 ) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 
@@ -41,6 +43,7 @@ func New(
 		{
 
 			protected.GET("/rooms/list", roomHandler.ListRooms())
+			protected.POST("/rooms/:roomId/slots/list", slotHandler.ListAvailableSlots())
 
 			adminOnly := protected.Group("/")
 			adminOnly.Use(mwAuth.RequireRole("admin"))

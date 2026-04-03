@@ -14,11 +14,13 @@ import (
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/auth"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/room"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/schedule"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/slot"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/lib/jwt"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/repository/postgresql"
 	serviceauth "github.com/internships-backend/test-backend-deadsnxcks/internal/services/auth"
 	serviceroom "github.com/internships-backend/test-backend-deadsnxcks/internal/services/room"
 	serviceschedule "github.com/internships-backend/test-backend-deadsnxcks/internal/services/schedule"
+	serviceslot "github.com/internships-backend/test-backend-deadsnxcks/internal/services/slot"
 )
 
 type App struct {
@@ -48,11 +50,13 @@ func New(
 
 	authService := serviceauth.New(log, jwtService)
 	roomService := serviceroom.New(log, repository, repository)
-	scheduleService := serviceschedule.New(log, repository)
+	scheduleService := serviceschedule.New(log, repository, repository)
+	slotService := serviceslot.New(log, repository)
 
 	authHandler := auth.New(log, authService)
 	roomHandler := room.New(log, roomService)
 	scheduleHandler := schedule.New(log, scheduleService)
+	slotHandler := slot.New(log, slotService)
 
 	httpApp := httpserverapp.New(
 		log,  
@@ -61,6 +65,7 @@ func New(
 		jwtService,
 		roomHandler,
 		scheduleHandler,
+		slotHandler,
 	)
 
 	return &App{
