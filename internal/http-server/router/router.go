@@ -52,13 +52,14 @@ func New(
 			{
 				adminOnly.POST("/rooms/create", roomHandler.CreateRoom())
 				adminOnly.POST("/rooms/:roomId/schedule/create", scheduleHandler.CreateSchedule())
-				adminOnly.POST("/booking/list", bookingHandler.ListAllBookings())
+				adminOnly.GET("/bookings/list", bookingHandler.ListAllBookings())
 			}
 
 			userOnly := protected.Group("/")
 			userOnly.Use(mwAuth.RequireRole("user"))
 			{
 				userOnly.POST("/booking/create", bookingHandler.CreateBooking())
+				userOnly.GET("/bookings/my", bookingHandler.ListMyBookings())
 			}
 		}
 

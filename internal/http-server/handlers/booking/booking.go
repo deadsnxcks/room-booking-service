@@ -34,6 +34,11 @@ type BookingService interface {
 		ctx context.Context, 
 		page, pageSize int,
 	) ([]models.Booking, models.Pagination, error)
+
+	ListMyBookings(
+		ctx context.Context, 
+		userID uuid.UUID,
+	) ([]models.Booking, error)
 }
 
 func New(
@@ -146,6 +151,32 @@ func (h *Handler) ListAllBookings() gin.HandlerFunc {
         c.JSON(http.StatusOK, gin.H{
             "bookings":   bookings,
             "pagination": pagination,
+        })
+    }
+}
+
+func (h *Handler) ListMyBookings() gin.HandlerFunc {
+    const op = "handlers.booking.ListMyBookings"
+
+    return func(c *gin.Context) {
+        log := h.log.With(slog.String("op", op))
+
+        userID, err := mwAuth.GetUserID(c)
+        if err != nil {
+            log.Error("failed to get user id from context", sl.Err(err))
+            response.Error(c, http.StatusUnauthorized, response.CodeUnauthorized, "unauthorized")
+            return
+        }
+
+        bookings, err := h.bookingService.ListMyBookings(c.Request.Context(), userID)
+        if err != nil {
+            log.Error("failed to get my bookings", sl.Err(err))
+            response.Error(c, http.StatusInternalServerError, response.CodeInternalError, "internal error")
+            return
+        }
+
+        c.JSON(http.StatusOK, gin.H{
+            "bookings": bookings,
         })
     }
 }

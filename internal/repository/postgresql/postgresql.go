@@ -360,3 +360,43 @@ func (r *Repository) ListAllBookings(
 
     return bookings, total, nil
 }
+
+func (r *Repository) ListBookingsByUserID(
+    ctx context.Context,
+    userID uuid.UUID,
+) ([]models.Booking, error) {
+    const op = "repository.postgresql.ListBookingsByUserID"
+
+    timeNow := time.Now().UTC()
+
+    rows, err := r.pool.Query(ctx, `
+        SELECT b.id, b.slot_id, b.user_id, b.status, b.conference_link, b.created_at
+        FROM bookings b
+        INNER JOIN slots s ON s.id = b.slot_id 
+        WHERE s.start_time >= $1
+          AND b.user_id = $2
+        ORDER BY b.created_at DESC
+    `, timeNow, userID)
+    
+    if err != nil {
+        return nil, fmt.Errorf("%s: %w", op, err)
+    }
+    defer rows.Close()
+
+    bookings := make([]models.Booking, 0)
+    
+    for rows.Next() {
+        var b models.Booking
+        if err := rows.Scan(&b.ID, &b.SlotID, &b.UserID, &b.Status, &b.ConferenceLink, &b.CreatedAt); err != nil {
+            return nil, fmt.Errorf("%s: %w", op, err)
+        }
+        b.CreatedAt = b.CreatedAt.UTC()
+        bookings = append(bookings, b)
+    }
+
+    if err := rows.Err(); err != nil {
+        return nil, fmt.Errorf("%s: %w", op, err)
+    }
+
+    return bookings, nil
+}

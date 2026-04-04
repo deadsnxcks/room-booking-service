@@ -38,6 +38,11 @@ type BookingProvider interface {
 		limit, 
 		offset int,
 	) ([]models.Booking, int, error)
+
+	ListBookingsByUserID(
+		ctx context.Context,
+		userID uuid.UUID,
+	) ([]models.Booking, error)
 }
 
 type SlotProvider interface {
@@ -170,4 +175,24 @@ func (b *BookingService) ListAllBookings(
 	log.Info("listing bookings successfully")
 
     return bookings, pagination, nil
+}
+
+func (b *BookingService) ListMyBookings(
+	ctx context.Context, 
+	userID uuid.UUID,
+) ([]models.Booking, error) {
+    const op = "services.booking.ListMyBookings"
+
+    log := b.log.With(
+        slog.String("op", op),
+        slog.String("user_id", userID.String()),
+    )
+
+    bookings, err := b.bookingProvider.ListBookingsByUserID(ctx, userID)
+    if err != nil {
+        log.Error("failed to list user bookings", sl.Err(err))
+        return nil, fmt.Errorf("%s: %w", op, err)
+    }
+
+    return bookings, nil
 }
