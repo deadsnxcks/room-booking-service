@@ -17,6 +17,7 @@ import (
 type BookingService struct {
 	log *slog.Logger
 	bookingSaver BookingSaver
+	bookingProvider BookingProvider
 	slotProvider SlotProvider
 	conferenceClient ConferenceProvider
 }
@@ -29,6 +30,14 @@ type BookingSaver interface {
 		userID uuid.UUID,
 		confLink string,
 	) (models.Booking, error)
+}
+
+type BookingProvider interface {
+	ListAllBookings(
+		ctx context.Context, 
+		limit, 
+		offset int,
+	) ([]models.Booking, int, error)
 }
 
 type SlotProvider interface {
@@ -45,12 +54,14 @@ type ConferenceProvider interface {
 func New(
 	log *slog.Logger,
 	bookingSaver BookingSaver,
+	bookingProvider BookingProvider,
 	slotProvider SlotProvider,
 	conferenceClient ConferenceProvider,
 ) *BookingService {
 	return &BookingService{
 		log: log,
 		bookingSaver: bookingSaver,
+		bookingProvider: bookingProvider,
 		slotProvider: slotProvider,
 		conferenceClient: conferenceClient,
 	}
@@ -129,4 +140,34 @@ func (b *BookingService) CreateBooking(
 	log.Info("booking saved successfully")
 
 	return booking, nil
+}
+
+func (b *BookingService) ListAllBookings(
+	ctx context.Context, 
+	page, pageSize int,
+) ([]models.Booking, models.Pagination, error) {
+    const op = "services.booking.ListAllBookings"
+
+	log := b.log.With(slog.String("op", op))
+
+    limit := pageSize
+    offset := (page - 1) * pageSize
+
+	log.Info("listing bookings")
+
+    bookings, total, err := b.bookingProvider.ListAllBookings(ctx, limit, offset)
+    if err != nil {
+		log.Error("to list bookings failed", sl.Err(err))
+        return []models.Booking{}, models.Pagination{}, fmt.Errorf("%s: %w", op, err)
+    }
+
+    pagination := models.Pagination{
+        Page:     page,
+        PageSize: pageSize,
+        Total:    total,
+    }
+
+	log.Info("listing bookings successfully")
+
+    return bookings, pagination, nil
 }

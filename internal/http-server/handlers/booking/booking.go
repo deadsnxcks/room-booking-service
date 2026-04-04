@@ -5,15 +5,16 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/domain"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/domain/dto"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/domain/models"
+	mwAuth "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/auth"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/lib/api/response"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/lib/logger/sl"
-	mwAuth "github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/middleware/auth"
 )
 
 type Handler struct {
@@ -28,6 +29,11 @@ type BookingService interface {
 		userID uuid.UUID,
 		createConfLink bool,
 	) (models.Booking, error)
+
+	ListAllBookings(
+		ctx context.Context, 
+		page, pageSize int,
+	) ([]models.Booking, models.Pagination, error)
 }
 
 func New(
@@ -95,6 +101,51 @@ func (h *Handler) CreateBooking() gin.HandlerFunc {
 
         c.JSON(http.StatusCreated, gin.H{
             "booking": booking,
+        })
+    }
+}
+
+func (h *Handler) ListAllBookings() gin.HandlerFunc {
+    const op = "handlers.booking.ListAllBookings"
+
+	log := h.log.With(slog.String("op", op))
+
+    return func(c *gin.Context) {
+        page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
+		if err != nil {
+			log.Error("invalid page param", sl.Err(err))
+			response.Error(c, http.StatusBadRequest, response.CodeInvalidRequest, "invalid page param")
+			return 
+		}
+
+        pageSize, err := strconv.Atoi(c.DefaultQuery("pageSize", "20"))
+		if err != nil {
+			log.Error("invalid pageSize param", sl.Err(err))
+			response.Error(c, http.StatusBadRequest, response.CodeInvalidRequest, "invalid pageSize param")
+			return 
+		}
+
+        if page < 1 {
+            log.Error("page out of bounds")
+            response.Error(c, http.StatusBadRequest, response.CodeInvalidRequest, "page must be greater than or equal to 1")
+            return
+        }
+        if pageSize > 100 {
+            log.Error("pageSize out of bounds")
+            response.Error(c, http.StatusBadRequest, response.CodeInvalidRequest, "pageSize must be between 1 and 100")
+            return
+        }
+
+        bookings, pagination, err := h.bookingService.ListAllBookings(c.Request.Context(), page, pageSize)
+        if err != nil {
+            log.Error("failed to list bookings", sl.Err(err))
+            response.Error(c, http.StatusInternalServerError, response.CodeInternalError, "internal error")
+            return
+        }
+
+        c.JSON(http.StatusOK, gin.H{
+            "bookings":   bookings,
+            "pagination": pagination,
         })
     }
 }

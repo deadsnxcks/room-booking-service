@@ -322,3 +322,41 @@ func (r *Repository) GetSlotByID(
 
     return slot, nil
 }
+
+func (r *Repository) ListAllBookings(
+	ctx context.Context, 
+	limit, 
+	offset int,
+) ([]models.Booking, int, error) {
+    const op = "repository.postgresql.ListAllBookings"
+
+    var total int
+    err := r.pool.QueryRow(ctx, "SELECT COUNT(*) FROM bookings").Scan(&total)
+    if err != nil {
+        return nil, 0, fmt.Errorf("%s: %w", op, err)
+    }
+
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, slot_id, user_id, status, conference_link, created_at
+        FROM bookings
+        ORDER BY created_at DESC
+        LIMIT $1 OFFSET $2
+    `, limit, offset)
+
+    if err != nil {
+        return nil, 0, fmt.Errorf("%s: %w", op, err)
+    }
+    defer rows.Close()
+
+    bookings := make([]models.Booking, 0, limit)
+    for rows.Next() {
+        var b models.Booking
+        if err := rows.Scan(&b.ID, &b.SlotID, &b.UserID, &b.Status, &b.ConferenceLink, &b.CreatedAt); err != nil {
+            return nil, 0, fmt.Errorf("%s: %w", op, err)
+        }
+        b.CreatedAt = b.CreatedAt.UTC()
+        bookings = append(bookings, b)
+    }
+
+    return bookings, total, nil
+}

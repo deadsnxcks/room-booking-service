@@ -52,6 +52,7 @@ func New(
 			{
 				adminOnly.POST("/rooms/create", roomHandler.CreateRoom())
 				adminOnly.POST("/rooms/:roomId/schedule/create", scheduleHandler.CreateSchedule())
+				adminOnly.POST("/booking/list", bookingHandler.ListAllBookings())
 			}
 
 			userOnly := protected.Group("/")

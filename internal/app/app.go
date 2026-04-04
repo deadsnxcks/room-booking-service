@@ -57,7 +57,7 @@ func New(
 	roomService := serviceroom.New(log, repository, repository)
 	scheduleService := serviceschedule.New(log, repository, repository)
 	slotService := serviceslot.New(log, repository)
-	bookingService := servicebooking.New(log, repository, repository, conferenceClient)
+	bookingService := servicebooking.New(log, repository, repository, repository, conferenceClient)
 
 	authHandler := auth.New(log, authService)
 	roomHandler := room.New(log, roomService)
