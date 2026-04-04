@@ -39,6 +39,12 @@ type BookingService interface {
 		ctx context.Context, 
 		userID uuid.UUID,
 	) ([]models.Booking, error)
+
+	CancelBooking(
+		ctx context.Context, 
+		bookingID uuid.UUID, 
+		userID uuid.UUID,
+	) (models.Booking, error)
 }
 
 func New(
@@ -177,6 +183,46 @@ func (h *Handler) ListMyBookings() gin.HandlerFunc {
 
         c.JSON(http.StatusOK, gin.H{
             "bookings": bookings,
+        })
+    }
+}
+
+func (h *Handler) CancelBooking() gin.HandlerFunc {
+    const op = "handlers.booking.CancelBooking"
+
+    return func(c *gin.Context) {
+        log := h.log.With(slog.String("op", op))
+
+        userID, err := mwAuth.GetUserID(c)
+        if err != nil {
+            response.Error(c, http.StatusUnauthorized, response.CodeUnauthorized, "unauthorized")
+            return
+        }
+
+        bookingIDStr := c.Param("bookingId")
+        bookingID, err := uuid.Parse(bookingIDStr)
+        if err != nil {
+            log.Error("invalid booking_id format", sl.Err(err))
+            response.Error(c, http.StatusBadRequest, response.CodeInvalidRequest, "invalid booking ID format")
+            return
+        }
+
+        booking, err := h.bookingService.CancelBooking(c.Request.Context(), bookingID, userID)
+        if err != nil {
+            switch {
+            case errors.Is(err, domain.ErrBookingNotFound):
+                response.Error(c, http.StatusNotFound, response.CodeNotFound, "booking not found")
+            case errors.Is(err, domain.ErrAnotherUser):
+                response.Error(c, http.StatusForbidden, response.CodeForbidden, "cannot cancel another user's booking")
+            default:
+                log.Error("failed to cancel booking", sl.Err(err))
+                response.Error(c, http.StatusInternalServerError, response.CodeInternalError, "internal error")
+            }
+            return
+        }
+
+        c.JSON(http.StatusOK, gin.H{
+            "booking": booking,
         })
     }
 }

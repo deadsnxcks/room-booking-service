@@ -60,6 +60,7 @@ func New(
 			{
 				userOnly.POST("/booking/create", bookingHandler.CreateBooking())
 				userOnly.GET("/bookings/my", bookingHandler.ListMyBookings())
+				userOnly.POST("/bookings/:bookingId/cancel", bookingHandler.CancelBooking())
 			}
 		}
 

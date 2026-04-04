@@ -13,4 +13,7 @@ var (
 	ErrConferenceServiceUnavailable = errors.New("failed to generate conference link")
 	ErrSlotInPast = errors.New("slot in the past")
 	ErrSlotNotFound = errors.New("slot not found")
+
+	ErrBookingNotFound = errors.New("booking not found")
+	ErrAnotherUser = errors.New("to cancel another user's booking")
 )

@@ -43,6 +43,17 @@ type BookingProvider interface {
 		ctx context.Context,
 		userID uuid.UUID,
 	) ([]models.Booking, error)
+
+	GetBookingByID(
+		ctx context.Context, 
+		id uuid.UUID,
+	) (models.Booking, error)
+
+	UpdateBookingStatus(
+		ctx context.Context,
+		id uuid.UUID,
+		status string,
+	) error
 }
 
 type SlotProvider interface {
@@ -195,4 +206,51 @@ func (b *BookingService) ListMyBookings(
     }
 
     return bookings, nil
+}
+
+func (b *BookingService) CancelBooking(
+	ctx context.Context, 
+	bookingID uuid.UUID, 
+	userID uuid.UUID,
+) (models.Booking, error) {
+    const op = "services.booking.CancelBooking"
+    
+    log := b.log.With(
+        slog.String("op", op), 
+        slog.String("booking_id", bookingID.String()),
+    )
+
+    booking, err := b.bookingProvider.GetBookingByID(ctx, bookingID)
+    if err != nil {
+        if errors.Is(err, repository.ErrBookingNotFound) {
+            return models.Booking{}, fmt.Errorf("%s: %w", op, domain.ErrBookingNotFound)
+        }
+        return models.Booking{}, fmt.Errorf("%s: %w", op, err)
+    }
+
+    if booking.UserID != userID {
+        log.Warn(
+			"attempt to cancel another user's booking", 
+			slog.String("owner_id", booking.UserID.String()),
+		)
+		
+        return models.Booking{}, fmt.Errorf("%s: %w", op, domain.ErrAnotherUser)
+    }
+
+    if booking.Status == "cancelled" {
+        log.Info("booking is already cancelled")
+        return booking, nil
+    }
+
+    err = b.bookingProvider.UpdateBookingStatus(ctx, bookingID, "cancelled")
+    if err != nil {
+        log.Error("failed to update booking status", sl.Err(err))
+        return models.Booking{}, fmt.Errorf("%s: %w", op, err)
+    }
+
+    log.Info("booking cancelled successfully")
+
+    booking.Status = "cancelled"
+
+    return booking, nil
 }

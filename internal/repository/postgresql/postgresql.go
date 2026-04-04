@@ -400,3 +400,42 @@ func (r *Repository) ListBookingsByUserID(
 
     return bookings, nil
 }
+
+func (r *Repository) GetBookingByID(
+	ctx context.Context, 
+	id uuid.UUID,
+) (models.Booking, error) {
+    const op = "repository.postgresql.GetBookingByID"
+    var b models.Booking
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT id, slot_id, user_id, status, conference_link, created_at
+        FROM bookings 
+        WHERE id = $1
+    `, id).Scan(&b.ID, &b.SlotID, &b.UserID, &b.Status, &b.ConferenceLink, &b.CreatedAt)
+
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return models.Booking{}, fmt.Errorf("%s: %w", op, repository.ErrBookingNotFound)
+        }
+        return models.Booking{}, fmt.Errorf("%s: %w", op, err)
+    }
+
+    b.CreatedAt = b.CreatedAt.UTC()
+    return b, nil
+}
+
+func (r *Repository) UpdateBookingStatus(
+	ctx context.Context,
+	id uuid.UUID,
+	status string,
+) error {
+    const op = "repository.postgresql.UpdateBookingStatus"
+    
+    _, err := r.pool.Exec(ctx, "UPDATE bookings SET status = $1 WHERE id = $2", status, id)
+    if err != nil {
+        return fmt.Errorf("%s: %w", op, err)
+    }
+
+    return nil
+}
