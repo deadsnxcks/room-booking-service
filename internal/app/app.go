@@ -18,6 +18,7 @@ import (
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/schedule"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/slot"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/lib/jwt"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/lib/logger/sl"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/repository/postgresql"
 	serviceauth "github.com/internships-backend/test-backend-deadsnxcks/internal/services/auth"
 	servicebooking "github.com/internships-backend/test-backend-deadsnxcks/internal/services/booking"
@@ -27,8 +28,10 @@ import (
 )
 
 type App struct {
-	HTTPServer *httpserverapp.App
-	db         *postgresql.Repository
+	HTTPServer 		*httpserverapp.App
+	db         		*postgresql.Repository
+	scheduleService *serviceschedule.ScheduleService
+    log             *slog.Logger
 }
 
 func New(
@@ -55,7 +58,7 @@ func New(
 
 	authService := serviceauth.New(log, jwtService)
 	roomService := serviceroom.New(log, repository, repository)
-	scheduleService := serviceschedule.New(log, repository, repository)
+	scheduleService := serviceschedule.New(log, repository, repository, repository)
 	slotService := serviceslot.New(log, repository)
 	bookingService := servicebooking.New(log, repository, repository, repository, conferenceClient)
 
@@ -77,9 +80,37 @@ func New(
 	)
 
 	return &App{
-		HTTPServer: httpApp,
-		db:         repository,
+		HTTPServer: 		httpApp,
+		db:         		repository,
+		scheduleService: 	scheduleService,
+		log: 				log,
 	}
+}
+
+func (a *App) StartBackgroundWorkers(ctx context.Context) {
+    a.log.Info("starting background workers")
+
+    go func() {
+        if err := a.scheduleService.ExtendSchedules(ctx); err != nil {
+			a.log.Warn("initial schedule extension failed, will retry on next tick", sl.Err(err))
+		}
+
+        ticker := time.NewTicker(24 * time.Hour)
+        defer ticker.Stop()
+
+        for {
+            select {
+            case <-ctx.Done():
+                a.log.Info("background workers stopped")
+                return
+            case <-ticker.C:
+                a.log.Info("running scheduled slots generation")
+                if err := a.scheduleService.ExtendSchedules(ctx); err != nil {
+                    a.log.Error("failed to extend schedules in background worker", sl.Err(err))
+                }
+            }
+        }
+    }()
 }
 
 func (a *App) Stop(ctx context.Context) error {

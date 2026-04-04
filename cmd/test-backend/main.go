@@ -21,6 +21,8 @@ func main() {
 
 	application := app.New(log, cfg)	
 
+	application.StartBackgroundWorkers(ctx)
+
 	go application.HTTPServer.MustRun()
 
 	<-ctx.Done()

@@ -3,6 +3,7 @@ package serviceschedule
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 type ScheduleService struct {
 	log *slog.Logger
 	scheduleSaver ScheduleSaver
+	scheduleProvider ScheduleProvider
 	slotSaver SlotSaver
 }
 
@@ -30,6 +32,12 @@ type ScheduleSaver interface {
 	) (models.Schedule, error)
 }
 
+type ScheduleProvider interface {
+	ListAllSchedules(
+		ctx context.Context,
+	) ([]models.Schedule, error)
+}
+
 type SlotSaver interface {
 	SaveSlots(ctx context.Context, slots []models.Slot) error
 }
@@ -37,11 +45,13 @@ type SlotSaver interface {
 func New(
 	log *slog.Logger,
 	scheduleSaver ScheduleSaver,
+	scheduleProvider ScheduleProvider,
 	slotSaver SlotSaver,
 ) *ScheduleService {
 	return &ScheduleService{
 		log: log,
 		scheduleSaver: scheduleSaver,
+		scheduleProvider: scheduleProvider,
 		slotSaver: slotSaver,
 	}
 }
@@ -68,28 +78,28 @@ func (s *ScheduleService) CreateSchedule(
 	if err != nil {
 		if errors.Is(err, repository.ErrScheduleAlreadyExists) {
 			log.Warn("schedule already exists")
-			return models.Schedule{}, domain.ErrScheduleAlreadyExists
+			return models.Schedule{}, fmt.Errorf("%s: %w", op, domain.ErrScheduleAlreadyExists)
 		}
 		if errors.Is(err, repository.ErrRoomNotFound) {
 			log.Warn("room not found")
-			return models.Schedule{}, domain.ErrRoomNotFound
+			return models.Schedule{}, fmt.Errorf("%s: %w", op, domain.ErrRoomNotFound)
 		}
 
 		log.Error("failed to create schedule", sl.Err(err))
-		return models.Schedule{}, err
+		return models.Schedule{}, fmt.Errorf("%s: %w", op, err)
 	}
 
 	log.Info("schedule creating successful")
 
 	log.Info("generating slots for schedule")
 
-	slots := generateSlotsForSchedule(roomID, schedule, 14)
+	slots := generateSlots(roomID, schedule, time.Now().UTC(), 14)
 
 	if len(slots) > 0 {
 		err = s.slotSaver.SaveSlots(ctx, slots)
 		if err != nil {
 			log.Error("failed to batch insert slots", sl.Err(err))
-			return models.Schedule{}, err
+			return models.Schedule{}, fmt.Errorf("%s: %w", op, err)
 		}
 	}
 
@@ -98,17 +108,52 @@ func (s *ScheduleService) CreateSchedule(
 	return schedule, nil
 }
 
-func generateSlotsForSchedule(roomID uuid.UUID, schedule models.Schedule, daysAhead int) []models.Slot {
+func (s *ScheduleService) ExtendSchedules(ctx context.Context) error {
+    const op = "services.schedule.ExtendSchedules"
+    log := s.log.With(slog.String("op", op))
+
+    log.Info("starting background worker to extend schedules")
+
+    futureDate := time.Now().UTC().AddDate(0, 0, 14)
+    
+    schedules, err := s.scheduleProvider.ListAllSchedules(ctx)
+    if err != nil {
+        return fmt.Errorf("%s: %w", op, err)
+    }
+
+    for _, sch := range schedules {        
+        slots := generateSlots(sch.RoomID, sch, futureDate, 1)
+
+        if len(slots) > 0 {
+			log.Info("slots generated")
+            err := s.slotSaver.SaveSlots(ctx, slots)
+            if err != nil {
+                log.Error("failed to insert slots for room", slog.String("roomId", sch.RoomID.String()), sl.Err(err))
+                continue 
+            }
+        }
+    }
+
+    log.Info("background worker finished successfully")
+
+    return nil
+}
+
+func generateSlots(
+	roomID uuid.UUID, 
+	schedule models.Schedule, 
+	fromDate time.Time, 
+	daysCount int,
+) []models.Slot {
     var slots []models.Slot
     
-    now := time.Now().UTC()
-    today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+    baseDate := time.Date(fromDate.Year(), fromDate.Month(), fromDate.Day(), 0, 0, 0, 0, time.UTC)
 
-    startT, _ := time.Parse("15:04", schedule.StartTime)
-    endT, _ := time.Parse("15:04", schedule.EndTime)
+    startT := parseTimeRobust(schedule.StartTime)
+    endT := parseTimeRobust(schedule.EndTime)
 
-    for i := 0; i < daysAhead; i++ {
-        targetDate := today.AddDate(0, 0, i)
+    for i := 0; i < daysCount; i++ {
+        targetDate := baseDate.AddDate(0, 0, i)
         
         apiDay := int(targetDate.Weekday())
         if apiDay == 0 {
@@ -119,24 +164,24 @@ func generateSlotsForSchedule(roomID uuid.UUID, schedule models.Schedule, daysAh
             continue
         }
 
-        slotStart := time.Date(targetDate.Year(), targetDate.Month(), targetDate.Day(), startT.Hour(), startT.Minute(), 0, 0, time.UTC)
-        dayEnd := time.Date(targetDate.Year(), targetDate.Month(), targetDate.Day(), endT.Hour(), endT.Minute(), 0, 0, time.UTC)
+        currentSlotStart := time.Date(targetDate.Year(), targetDate.Month(), targetDate.Day(), startT.Hour(), startT.Minute(), 0, 0, time.UTC)
+        dayEndLimit := time.Date(targetDate.Year(), targetDate.Month(), targetDate.Day(), endT.Hour(), endT.Minute(), 0, 0, time.UTC)
 
         for {
-            slotEnd := slotStart.Add(30 * time.Minute)
+            nextSlotEnd := currentSlotStart.Add(30 * time.Minute)
 
-			if slotEnd.After(dayEnd) {
+            if nextSlotEnd.After(dayEndLimit) {
                 break
             }
 
             slots = append(slots, models.Slot{
-                ID:		uuid.New(),
-                RoomID:	roomID,
-                Start: 	slotStart,
-                End:   	slotEnd,
+                ID:     uuid.New(),
+                RoomID: roomID,
+                Start:  currentSlotStart,
+                End:    nextSlotEnd,
             })
 
-            slotStart = slotEnd
+            currentSlotStart = nextSlotEnd
         }
     }
 
@@ -150,4 +195,13 @@ func containsDay(days []int, target int) bool {
         }
     }
     return false
+}
+
+func parseTimeRobust(timeStr string) time.Time {
+    if len(timeStr) >= 5 {
+        timeStr = timeStr[:5]
+    }
+    
+	t, _ := time.Parse("15:04", timeStr)
+    return t
 }

@@ -161,24 +161,32 @@ func (r *Repository) CreateSchedule(
     return schedule, nil
 }
 
-func (r *Repository) SaveSlots(
-	ctx context.Context, 
-	slots []models.Slot,
-) error {
+func (r *Repository) SaveSlots(ctx context.Context, slots []models.Slot) error {
     const op = "repository.postgresql.SaveSlots"
 
-    rows := make([][]interface{}, 0, len(slots))
-    for _, s := range slots {
-        rows = append(rows, []interface{}{s.ID, s.RoomID, s.Start, s.End})
+    if len(slots) == 0 {
+        return nil
     }
 
-    _, err := r.pool.CopyFrom(
-        ctx,
-        pgx.Identifier{"slots"},
-        []string{"id", "room_id", "start_time", "end_time"},
-        pgx.CopyFromRows(rows),
-    )
+    ids := make([]uuid.UUID, len(slots))
+    roomIDs := make([]uuid.UUID, len(slots))
+    startTimes := make([]time.Time, len(slots))
+    endTimes := make([]time.Time, len(slots))
 
+    for i, s := range slots {
+        ids[i] = s.ID
+        roomIDs[i] = s.RoomID
+        startTimes[i] = s.Start
+        endTimes[i] = s.End
+    }
+
+    query := `
+        INSERT INTO slots (id, room_id, start_time, end_time)
+        SELECT * FROM UNNEST($1::uuid[], $2::uuid[], $3::timestamptz[], $4::timestamptz[])
+        ON CONFLICT (room_id, start_time) DO NOTHING;
+    `
+
+    _, err := r.pool.Exec(ctx, query, ids, roomIDs, startTimes, endTimes)
     if err != nil {
         return fmt.Errorf("%s: %w", op, err)
     }
@@ -438,4 +446,30 @@ func (r *Repository) UpdateBookingStatus(
     }
 
     return nil
+}
+
+func (r *Repository) ListAllSchedules(
+	ctx context.Context,
+) ([]models.Schedule, error) {
+    const op = "repository.postgresql.ListAllSchedules"
+
+    rows, err := r.pool.Query(ctx, `
+        SELECT id, room_id, days_of_week, start_time, end_time 
+        FROM schedules
+    `)
+    if err != nil {
+        return nil, fmt.Errorf("%s: %w", op, err)
+    }
+    defer rows.Close()
+
+    var schedules []models.Schedule
+    for rows.Next() {
+        var s models.Schedule
+        if err := rows.Scan(&s.ID, &s.RoomID, &s.DaysOfWeek, &s.StartTime, &s.EndTime); err != nil {
+            return nil, fmt.Errorf("%s: %w", op, err)
+        }
+        schedules = append(schedules, s)
+    }
+
+    return schedules, rows.Err()
 }

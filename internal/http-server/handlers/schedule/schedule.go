@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -72,12 +73,12 @@ func (h *Handler) CreateSchedule() gin.HandlerFunc {
 		)
 		
 		if err != nil {
-			if err == domain.ErrScheduleAlreadyExists {
+			if errors.Is(err, domain.ErrScheduleAlreadyExists) {
 				log.Warn("schedule already exists", slog.String("room_id", roomID.String()))
 				response.Error(c, http.StatusConflict, response.CodeScheduleExists, "schedule already exists")
 				return
 			}
-			if err == domain.ErrRoomNotFound {
+			if errors.Is(err, domain.ErrRoomNotFound) {
 				log.Warn("room not found", slog.String("room_id", roomID.String()))
 				response.Error(c, http.StatusNotFound, response.CodeRoomNotFound, "room not found")
 				return
