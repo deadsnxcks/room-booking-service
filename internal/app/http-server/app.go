@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/auth"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/booking"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/room"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/schedule"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/slot"
@@ -29,6 +30,7 @@ func New(
 	roomHandler *room.Handler,
 	scheduleHandler *schedule.Handler,
 	slotHandler *slot.Handler,
+	bookingHandler *booking.Handler,
 ) *App {
 	r := router.New(
 		log, 
@@ -37,6 +39,7 @@ func New(
 		roomHandler,
 		scheduleHandler,
 		slotHandler,
+		bookingHandler,
 	)
 
 	srv := &http.Server{

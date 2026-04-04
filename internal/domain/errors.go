@@ -7,4 +7,10 @@ var (
 
 	ErrRoomNotFound = errors.New("room not found")
 	ErrScheduleAlreadyExists = errors.New("schedule already exists")
+
+	ErrSlotAlreadyBooked = errors.New("slot is already booked")
+    ErrInvalidSlotOrUser = errors.New("slot or user does not exist")
+	ErrConferenceServiceUnavailable = errors.New("failed to generate conference link")
+	ErrSlotInPast = errors.New("slot in the past")
+	ErrSlotNotFound = errors.New("slot not found")
 )

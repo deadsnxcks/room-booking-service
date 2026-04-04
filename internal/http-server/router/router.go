@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/auth"
+	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/booking"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/room"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/schedule"
 	"github.com/internships-backend/test-backend-deadsnxcks/internal/http-server/handlers/slot"
@@ -19,6 +20,7 @@ func New(
 	roomHandler *room.Handler,
 	scheduleHandler *schedule.Handler,
 	slotHandler *slot.Handler,
+	bookingHandler *booking.Handler,
 ) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 
@@ -55,7 +57,7 @@ func New(
 			userOnly := protected.Group("/")
 			userOnly.Use(mwAuth.RequireRole("user"))
 			{
-
+				userOnly.POST("/booking/create", bookingHandler.CreateBooking())
 			}
 		}
 

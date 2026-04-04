@@ -248,3 +248,77 @@ func (r *Repository) ListSlots(
 
 	return slots, nil
 }
+
+func (r *Repository) SaveBooking(
+    ctx context.Context,
+    id uuid.UUID,
+    slotID uuid.UUID,
+    userID uuid.UUID,
+    confLink string,
+) (models.Booking, error) {
+    const op = "repository.postgresql.CreateBooking"
+
+    var booking models.Booking
+
+    err := r.pool.QueryRow(ctx, `
+        INSERT INTO bookings (id, slot_id, user_id, status, conference_link)
+        VALUES ($1, $2, $3, 'active', $4)
+        RETURNING id, slot_id, user_id, status, conference_link, created_at
+    `, id, slotID, userID, confLink).Scan(
+        &booking.ID,
+        &booking.SlotID,
+        &booking.UserID,
+        &booking.Status,
+        &booking.ConferenceLink,
+        &booking.CreatedAt,
+    )
+
+    if err != nil {
+        var pgErr *pgconn.PgError
+        if errors.As(err, &pgErr) {
+            if pgErr.Code == "23505" {
+                return models.Booking{}, fmt.Errorf("%s: %w", op, repository.ErrSlotAlreadyBooked)
+            }
+            if pgErr.Code == "23503" {
+                return models.Booking{}, fmt.Errorf("%s: %w", op, repository.ErrInvalidSlotOrUser)
+            }
+        }
+        return models.Booking{}, fmt.Errorf("%s: %w", op, err)
+    }
+
+    booking.CreatedAt = booking.CreatedAt.UTC()
+
+    return booking, nil
+}
+
+func (r *Repository) GetSlotByID(
+	ctx context.Context, 
+	id uuid.UUID,
+) (models.Slot, error) {
+    const op = "repository.postgresql.GetSlotByID"
+
+    var slot models.Slot
+
+    err := r.pool.QueryRow(ctx, `
+        SELECT id, room_id, start_time, end_time
+        FROM slots 
+        WHERE id = $1
+    `, id).Scan(
+        &slot.ID,
+        &slot.RoomID,
+        &slot.Start,
+        &slot.End,
+    )
+
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return models.Slot{}, fmt.Errorf("%s: %w", op, repository.ErrSlotNotFound)
+        }
+        return models.Slot{}, fmt.Errorf("%s: %w", op, err)
+    }
+
+    slot.Start = slot.Start.UTC()
+    slot.End = slot.End.UTC()
+
+    return slot, nil
+}
