@@ -11,4 +11,7 @@ var (
 	ErrSlotNotFound      = errors.New("slot not found")
 	
 	ErrBookingNotFound = errors.New("booking not found")
+
+	ErrUserAlreadyExists = errors.New("user already exists")
+	ErrUserNotFound = errors.New("user not found")
 )

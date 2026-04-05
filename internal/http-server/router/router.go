@@ -34,6 +34,10 @@ func New(
 	{
 		api.POST("/dummyLogin", authHandler.DummyLogin())
 
+		api.POST("/register", authHandler.Register())
+
+		api.POST("/login", authHandler.Login())
+
 		api.GET("/_info", func(c *gin.Context) {
 			c.JSON(200, gin.H{
 				"status": "ok",
