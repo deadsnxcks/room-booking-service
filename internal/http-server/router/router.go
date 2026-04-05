@@ -45,7 +45,7 @@ func New(
 		{
 
 			protected.GET("/rooms/list", roomHandler.ListRooms())
-			protected.POST("/rooms/:roomId/slots/list", slotHandler.ListAvailableSlots())
+			protected.GET("/rooms/:roomId/slots/list", slotHandler.ListAvailableSlots())
 
 			adminOnly := protected.Group("/")
 			adminOnly.Use(mwAuth.RequireRole("admin"))
@@ -58,7 +58,7 @@ func New(
 			userOnly := protected.Group("/")
 			userOnly.Use(mwAuth.RequireRole("user"))
 			{
-				userOnly.POST("/booking/create", bookingHandler.CreateBooking())
+				userOnly.POST("/bookings/create", bookingHandler.CreateBooking())
 				userOnly.GET("/bookings/my", bookingHandler.ListMyBookings())
 				userOnly.POST("/bookings/:bookingId/cancel", bookingHandler.CancelBooking())
 			}
