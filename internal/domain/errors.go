@@ -16,4 +16,7 @@ var (
 
 	ErrBookingNotFound = errors.New("booking not found")
 	ErrAnotherUser = errors.New("to cancel another user's booking")
+
+	ErrUserAlreadyExists = errors.New("user already exists")
+	ErrInvalidCredentials = errors.New("invalid email or password")
 )

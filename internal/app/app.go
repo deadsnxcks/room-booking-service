@@ -56,7 +56,7 @@ func New(
 
 	conferenceClient := conference.New(20)
 
-	authService := serviceauth.New(log, jwtService)
+	authService := serviceauth.New(log, repository, repository, jwtService)
 	roomService := serviceroom.New(log, repository, repository)
 	scheduleService := serviceschedule.New(log, repository, repository, repository)
 	slotService := serviceslot.New(log, repository)

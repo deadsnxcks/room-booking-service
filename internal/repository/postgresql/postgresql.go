@@ -473,3 +473,70 @@ func (r *Repository) ListAllSchedules(
 
     return schedules, rows.Err()
 }
+
+func (r *Repository) SaveUser(
+    ctx context.Context,
+    id uuid.UUID,
+    email string,
+    passHash string,
+    role string,
+) (models.User, error) {
+    const op = "repository.postgresql.SaveUser"
+
+    var user models.User
+
+    err := r.pool.QueryRow(ctx, `
+        INSERT INTO users (id, email, password_hash, role)
+        VALUES ($1, $2, $3, $4)
+        RETURNING id, email, role, created_at
+    `, id, email, passHash, role).Scan(
+        &user.ID,
+        &user.Email,
+        &user.Role,
+        &user.CreatedAt,
+    )
+
+    if err != nil {
+        var pgErr *pgconn.PgError
+        if errors.As(err, &pgErr) {
+            if pgErr.Code == "23505" {
+                return models.User{}, fmt.Errorf("%s: %w", op, repository.ErrUserAlreadyExists)
+            }
+        }
+
+        return models.User{}, fmt.Errorf("%s: %w", op, err)
+    }
+
+    user.CreatedAt = user.CreatedAt.UTC()
+
+    return user, nil
+}
+
+func (r *Repository) GetUserByEmail(
+    ctx context.Context,
+    email string,
+) (models.User, error) {
+    const op = "repository.postgresql.GetUserByEmail"
+
+    var user models.User
+    err := r.pool.QueryRow(ctx, `
+        SELECT id, email, password_hash, role, created_at 
+        FROM users 
+        WHERE email = $1
+    `, email).Scan(
+        &user.ID,
+        &user.Email,
+        &user.PassHash,
+        &user.Role,
+        &user.CreatedAt,
+    )
+
+    if err != nil {
+        if errors.Is(err, pgx.ErrNoRows) {
+            return models.User{}, fmt.Errorf("%s: %w", op, repository.ErrUserNotFound)
+        }
+        return models.User{}, fmt.Errorf("%s: %w", op, err)
+    }
+
+    return user, nil
+}

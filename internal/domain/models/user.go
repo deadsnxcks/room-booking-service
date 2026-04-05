@@ -1,0 +1,15 @@
+package models
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type User struct {
+	ID 			uuid.UUID
+	Email 		string	
+	PassHash	string		
+	Role		string	
+	CreatedAt 	time.Time
+}
