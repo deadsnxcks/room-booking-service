@@ -125,7 +125,12 @@ func (s *ScheduleService) ExtendSchedules(ctx context.Context) error {
         slots := generateSlots(sch.RoomID, sch, futureDate, 1)
 
         if len(slots) > 0 {
-			log.Info("slots generated")
+			log.Info(
+				"slots generated", 
+				slog.String("room_id", sch.RoomID.String()),
+				slog.Int("count", len(slots)),
+			)
+			
             err := s.slotSaver.SaveSlots(ctx, slots)
             if err != nil {
                 log.Error("failed to insert slots for room", slog.String("roomId", sch.RoomID.String()), sl.Err(err))
