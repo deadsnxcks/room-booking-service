@@ -21,16 +21,16 @@ type HTTPConfig struct {
 }
 
 type PostgresConfig struct {
-	User     string `env:"USER" env-required:"true"`
-	Password string `env:"PASSWORD" env-required:"true"`
-	DBName   string `env:"DB_NAME" env-required:"true"`
-	Port     int    `env:"PORT" env-default:"5432"`
-	Host     string `env:"HOST" env-default:"localhost"`
+	User     string `env:"USER" env-default:"postgres"`
+    Password string `env:"PASSWORD" env-default:"postgres"`
+    DBName   string `env:"DB_NAME" env-default:"booking_db"`
+    Port     int    `env:"PORT" env-default:"5432"`
+    Host     string `env:"HOST" env-default:"localhost"`
 }
 
 type JWTConfig struct {
-	SecretKey string `env:"SECRET_KEY" env-required:"true"`
-	TokenTTL  int    `env:"TOKEN_TTL" env-default:"3600"`
+	SecretKey string `env:"SECRET_KEY" env-default:"verysecretkey"`
+    TokenTTL  int    `env:"TOKEN_TTL" env-default:"3600"`
 }
 
 func MustLoad() *Config {

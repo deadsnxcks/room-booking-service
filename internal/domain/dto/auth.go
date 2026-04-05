@@ -12,13 +12,13 @@ type DummyLoginRequest struct {
 
 type RegisterRequest struct {
 	Email 		string `json:"email" binding:"required,email"`
-	Password 	string `json:"password" binding:"required,min=8"`
+	Password 	string `json:"password" binding:"required,min=8,max=72"`
 	Role 		string `json:"role" binding:"required,oneof=admin user guest"`
 }
 
 type LoginRequest struct {
 	Email 		string `json:"email" binding:"required,email"`
-	Password 	string `json:"password" binding:"required,min=8"`
+	Password 	string `json:"password" binding:"required,min=8,max=72"`
 }
 
 type User struct {
